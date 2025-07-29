@@ -1,0 +1,38 @@
+{
+  "configurations" : [
+    {
+      "id" : "5843B70D-E322-472E-ADB6-BC8A4228308E",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:FaceAlignmentTest.xcodeproj",
+      "identifier" : "D8BB90FD2E243087003D8ED4",
+      "name" : "FaceAlignmentTest"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:FaceAlignmentTest.xcodeproj",
+        "identifier" : "D8BB910C2E243088003D8ED4",
+        "name" : "FaceAlignmentTestTests"
+      }
+    },
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:FaceAlignmentTest.xcodeproj",
+        "identifier" : "D8BB91162E243088003D8ED4",
+        "name" : "FaceAlignmentTestUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

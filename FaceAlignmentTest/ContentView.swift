@@ -110,13 +110,13 @@ class DrawingView: UIView {
         )
         
         context.setStrokeColor(UIColor.white.cgColor)
-        let cropRect = CGRect(x: 0, y: 0, width: 112, height: 112).applying(transformToScreen)
+        let cropRect = CGRect(x: 0, y: 0, width: 224, height: 224).applying(transformToScreen)
         context.stroke(cropRect)
         context.setFillColor(UIColor.white.cgColor)
         for i in stride(from: 0, to: dst.count, by: 2) {
             // draw a dot at each point
-            let x = CGFloat(dst[i])
-            let y = CGFloat(dst[i + 1])
+            let x = CGFloat(dst[i] * 2)
+            let y = CGFloat(dst[i + 1] * 2)
             let p = CGPoint(x: x, y: y).applying(transformToScreen)
             let pRect = CGRect(x: p.x - 6,
                                y: p.y - 6,
@@ -135,7 +135,9 @@ class DrawingView: UIView {
         
         for face in faces {
             let box = face.bbox
-            let alignedBox = face.bbox.applying(face.affineTransform)
+            let alignedBox = face.bbox
+                .applying(face.affineTransform)
+                .applying(CGAffineTransform(scaleX: 2, y: 2))
             let kps = face.kps
             
             let faceRect = box.applying(transformToScreen)
@@ -151,9 +153,9 @@ class DrawingView: UIView {
                 let x = CGFloat(kps[i])
                 let y = CGFloat(kps[i + 1])
                 let pAligned = CGPoint(x: x, y: y)
-                    .applying(face.affineTransform.concatenating(transformToScreen))
-                
-                print(pAligned, terminator: ", ")
+                    .applying(face.affineTransform
+                        .concatenating(CGAffineTransform(scaleX: 2, y: 2))
+                        .concatenating(transformToScreen))
                 let pFace = CGPoint(x: x, y: y).applying(transformToScreen)
                 
                 let alignedRect = CGRect(x: pAligned.x - 3,
@@ -188,21 +190,20 @@ class DrawingView: UIView {
         
         if let lastDet = faces.last(where: {$0.embedding.isEmpty == false}) {
             var embedding = lastDet.embedding
-            let normalization: Float = 1 / sqrt(vDSP.sumOfSquares(embedding))
+            let normalization: Float = 1 // sqrt(vDSP.sumOfSquares(embedding))
             embedding = vDSP.multiply(normalization, embedding)
-            if order.isEmpty {
-                order = (0..<512).sorted { embedding[$0] > embedding[$1] }
-            }
             
             self.maxEmbedding = vDSP.maximum(embedding, self.maxEmbedding)
             self.minEmbedding = vDSP.minimum(embedding, self.minEmbedding)
             self.sumEmbeddings = vDSP.add(embedding, self.sumEmbeddings)
             self.numEmbeddings += 1
+            
+            order = (0..<512).sorted { sumEmbeddings[$0] > sumEmbeddings[$1] }
         
             let xVec = Utils.ML.linspace(past: self.drawRect.minX, to: drawRect.maxX, count: 512)
             let width = (drawRect.width) / (CGFloat(512))
             let yOff = drawRect.maxY * 0.8
-            let scale: CGFloat = 500
+            let scale: CGFloat = 20
             
 //            for (embedding, color) in zip(lastEmbeddings, colors) {
 //                context.setFillColor(color.cgColor)
@@ -230,15 +231,15 @@ class DrawingView: UIView {
             
             
             let meanEmbedding = vDSP.multiply(1.0 / Float(numEmbeddings), sumEmbeddings)
-            let deviation = vDSP.subtract(embedding, meanEmbedding)
+//            let deviation = vDSP.subtract(meanEmbedding, embedding)
             for (x, i) in zip(xVec, order) {
                 let e = embedding[i]
-                let eDev = deviation[i]
+                let eDev = meanEmbedding[i]
                 let rectDev = CGRect(x: x, y: yOff, width: width, height: CGFloat(eDev) * scale)
                 let rect = CGRect(x: x, y: yOff, width: width, height: CGFloat(e) * scale)
                 context.setFillColor(UIColor.red.cgColor)
                 context.fill(rect)
-                context.setFillColor(UIColor.black.cgColor)
+                context.setFillColor(UIColor.blue.withAlphaComponent(0.5).cgColor)
                 context.fill(rectDev)
             }
         }

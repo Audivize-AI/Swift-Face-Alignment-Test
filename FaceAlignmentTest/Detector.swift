@@ -20,6 +20,7 @@ class Detector {
     let model: VNCoreMLModel
     let embedder: GhostFaceNet
     let request: VNCoreMLRequest
+    let faceRequest: VNDetectFaceRectanglesRequest
     private let save = false
     private let savePeriod: Int = 6
     private var itersUntilSave: Int
@@ -35,16 +36,21 @@ class Detector {
         self.request = VNCoreMLRequest(model: self.model)
         self.request.imageCropAndScaleOption = .scaleFit
         self.itersUntilSave = savePeriod
+        
+        self.faceRequest = VNDetectFaceRectanglesRequest()
+        print("yaw_bin,pitch_bin,yaw,pitch,x_eyeL,y_eyeL,x_eyeR,y_eyeR,x_nose,y_nose,x_mouthL,y_mouthL,x_mouthR,y_mouthR")
     }
     
     func predict(_ sampleBuffer: CMSampleBuffer) -> [Detection] {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return [] }
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer)
+        let faceHandler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer)
         self.itersUntilSave -= 1
         do {
-            let start = Date()
+//            let start = Date()
             try handler.perform([self.request])
-            let end = Date()
+            try faceHandler.perform([self.faceRequest])
+//            let end = Date()
 //            print("Time: \(end.timeIntervalSince(start) * 1000)")
             var dets: [Detection] = []
             
@@ -71,19 +77,21 @@ class Detector {
             
             // This is guarunteed to work. Force unwrapping is safe.
             let results = self.request.results as! [VNCoreMLFeatureValueObservation]
+            let faceResults = self.faceRequest.results!
             let confidences = results[2].featureValue.shapedArrayValue(of: Float.self)!
             let coordinates = results[1].featureValue.shapedArrayValue(of: Float.self)!
             let landmarks = results[0].featureValue.shapedArrayValue(of: Float.self)!
             
-            for (confidence, (box, kps)) in zip(confidences, zip(coordinates, landmarks)) {
+            for ((confidence, (box, kps)), faceResult) in zip(zip(confidences, zip(coordinates, landmarks)), faceResults) {
                 let box = vDSP.add(vDSP.multiply(box.scalars, boxScale), boxOffset).map(CGFloat.init)
                 let bbox = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
                 let points = vDSP.add(vDSP.multiply(kps.scalars, landmarkScale), landmarkOffset)
                 let score = confidence.scalar ?? 1
-                var det = Detection(confidence: score, bbox: bbox, kps: points)
-                let start = Date()            
+                var det = Detection(confidence: score, bbox: bbox, kps: points, pitch: faceResult.pitch as! Float, yaw: faceResult.yaw as! Float)
+                
+//                let start = Date()
                 if let warped = applyTransform(to: pixelBuffer, with: det.affineTransform) {
-                    let end = Date()
+//                    let end = Date()
 //                    print("Warped in \(end.timeIntervalSince(start)) seconds")
                     if let embedding = try? embedder.prediction(image: warped) {
                         det.updateEmbedding(embedding.embeddingShapedArray.scalars)
@@ -94,7 +102,7 @@ class Detector {
             }
             return dets
         } catch {
-            print("error:", error)
+//            print("error:", error)
         }
         return []
     }

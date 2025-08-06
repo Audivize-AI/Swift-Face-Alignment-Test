@@ -28,6 +28,10 @@ extension AVCaptureSession.Preset {
             return 1920
         case .hd4K3840x2160:
             return 3840
+        case .iFrame960x540:
+            return 960
+        case .iFrame1280x720:
+            return 1280
         default :
             return .nan
         }
@@ -45,7 +49,11 @@ extension AVCaptureSession.Preset {
             return 1080
         case .hd4K3840x2160:
             return 2160
-        default :
+        case .iFrame960x540:
+            return 540
+        case .iFrame1280x720:
+            return 720
+        default:
             return .nan
         }
     }

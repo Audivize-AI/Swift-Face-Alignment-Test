@@ -109,15 +109,21 @@ class DrawingView: UIView {
             ty: drawRect.origin.y + videoSize.height * scale.width
         )
         
+        let transformToTopRight = CGAffineTransform(translationX: -24, y: 168-drawRect.height)
+        
         context.setStrokeColor(UIColor.white.cgColor)
-        let cropRect = CGRect(x: 0, y: 0, width: 224, height: 224).applying(transformToScreen)
+        let cropRect = CGRect(x: 0, y: 0, width: 168, height: 168)
+            .applying(transformToScreen
+                .concatenating(transformToTopRight))
         context.stroke(cropRect)
         context.setFillColor(UIColor.white.cgColor)
         for i in stride(from: 0, to: dst.count, by: 2) {
             // draw a dot at each point
-            let x = CGFloat(dst[i] * 2)
-            let y = CGFloat(dst[i + 1] * 2)
-            let p = CGPoint(x: x, y: y).applying(transformToScreen)
+            let x = CGFloat(dst[i] * 1.5)
+            let y = CGFloat(dst[i + 1] * 1.5)
+            let p = CGPoint(x: x, y: y)
+                .applying(transformToScreen
+                    .concatenating(transformToTopRight))
             let pRect = CGRect(x: p.x - 6,
                                y: p.y - 6,
                                width: 12, height: 12)
@@ -137,25 +143,49 @@ class DrawingView: UIView {
             let box = face.bbox
             let alignedBox = face.bbox
                 .applying(face.affineTransform)
-                .applying(CGAffineTransform(scaleX: 2, y: 2))
+                .applying(CGAffineTransform(scaleX: 1.5, y: 1.5))
             let kps = face.kps
             
             let faceRect = box.applying(transformToScreen)
-            let alignedRect = alignedBox.applying(transformToScreen)
+            let alignedRect = alignedBox
+                .applying(transformToScreen
+                    .concatenating(transformToTopRight))
             
-            context.setStrokeColor(UIColor.green.cgColor)
+            var color: [CGFloat] = [0, 0, 0]
+            switch face.yawBin {
+            case .left90:
+                color = [1, 0, 0]
+            case .left:
+                color = [1, 1, 0]
+            case .front:
+                color = [0, 1, 0]
+            case .right:
+                color = [0, 1, 1]
+            case .right90:
+                color = [1, 0, 1]
+            }
+            switch face.pitchBin {
+            case .down:
+                color = color.map { $0 * 0.5 }
+            case .front:
+                break
+            case .up:
+                color = color.map { min(1, $0 + 0.67) }
+            }
+            
+            context.setStrokeColor(UIColor(red: color[0], green: color[1], blue: color[2], alpha: 1).cgColor)
+                
             context.stroke(faceRect)
-            context.setStrokeColor(UIColor.red.cgColor)
             context.stroke(alignedRect)
             
-            for i in stride(from: 0, to: kps.count, by: 2) {
+            for (i, kp) in zip(stride(from: 0, to: kps.count, by: 2), face.warpedKps) {
                 // draw a dot at each point
                 let x = CGFloat(kps[i])
                 let y = CGFloat(kps[i + 1])
-                let pAligned = CGPoint(x: x, y: y)
-                    .applying(face.affineTransform
-                        .concatenating(CGAffineTransform(scaleX: 2, y: 2))
-                        .concatenating(transformToScreen))
+                let pAligned = kp.applying(CGAffineTransform(scaleX: 1.5, y: 1.5)
+                    .concatenating(transformToScreen)
+                    .concatenating(transformToTopRight)
+                )
                 let pFace = CGPoint(x: x, y: y).applying(transformToScreen)
                 
                 let alignedRect = CGRect(x: pAligned.x - 3,
@@ -170,7 +200,6 @@ class DrawingView: UIView {
                 context.setFillColor(UIColor.green.cgColor)
                 context.fillEllipse(in: faceRect)
             }
-            print()
             
             let confidenceString = String(format: "Confidence: %.2f", face.confidence * 100) + "%"
             let attributes: [NSAttributedString.Key: Any] = [
@@ -182,7 +211,6 @@ class DrawingView: UIView {
             confidenceString.draw(at: textPoint, withAttributes: attributes)
         }
         
-        
         var colors = Utils.ML.linspace(from: 0, to: 1, count: 29).map {
             UIColor(hue: 0, saturation: 0, brightness: 1-$0, alpha: 0.25)
         }
@@ -192,33 +220,24 @@ class DrawingView: UIView {
             var embedding = lastDet.embedding
             let normalization: Float = 1 // sqrt(vDSP.sumOfSquares(embedding))
             embedding = vDSP.multiply(normalization, embedding)
-            
+
             self.maxEmbedding = vDSP.maximum(embedding, self.maxEmbedding)
             self.minEmbedding = vDSP.minimum(embedding, self.minEmbedding)
-            self.sumEmbeddings = vDSP.add(embedding, self.sumEmbeddings)
-            self.numEmbeddings += 1
-            
+            if self.numEmbeddings < 300 {
+                self.sumEmbeddings = vDSP.add(embedding, self.sumEmbeddings)
+                self.numEmbeddings += 1
+//                print("updating embedding centroid")
+            }
+
             order = (0..<512).sorted { sumEmbeddings[$0] > sumEmbeddings[$1] }
-        
+
             let xVec = Utils.ML.linspace(past: self.drawRect.minX, to: drawRect.maxX, count: 512)
             let width = (drawRect.width) / (CGFloat(512))
-            let yOff = drawRect.maxY * 0.8
+            let yOff = drawRect.maxY
             let scale: CGFloat = 20
-            
-//            for (embedding, color) in zip(lastEmbeddings, colors) {
-//                context.setFillColor(color.cgColor)
-//
-//                for (x, e) in zip(xVec, embedding) {
-//                    let rect = CGRect(x: x,
-//                                      y: yOff,
-//                                      width: width,
-//                                      height: CGFloat(e) * 1000)
-//                    context.fill(rect)
-//                }
-//            }
-            
+
             context.setFillColor(UIColor.white.cgColor)
-            
+
             for (x, i) in zip(xVec, order) {
                 let eMin = minEmbedding[i]
                 let eMax = maxEmbedding[i]
@@ -228,10 +247,11 @@ class DrawingView: UIView {
                                   height: CGFloat(eMax - eMin) * scale)
                 context.fill(rect)
             }
-            
-            
+
             let meanEmbedding = vDSP.multiply(1.0 / Float(numEmbeddings), sumEmbeddings)
-//            let deviation = vDSP.subtract(meanEmbedding, embedding)
+            
+            let cosineDistance = 1 - vDSP.dot(embedding, meanEmbedding) / (sqrt(vDSP.sumOfSquares(embedding) * vDSP.sumOfSquares(meanEmbedding)))
+            print("Cosine Distance:", cosineDistance, "pitch: \(lastDet.pitch), yaw: \(lastDet.yaw)")
             for (x, i) in zip(xVec, order) {
                 let e = embedding[i]
                 let eDev = meanEmbedding[i]

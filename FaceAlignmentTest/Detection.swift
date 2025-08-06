@@ -9,6 +9,7 @@ import Foundation
 import CoreGraphics
 import Accelerate
 import simd
+import CoreML
 
 
 let ref: [(x: Float, y: Float, z: Float)] = [
@@ -29,20 +30,43 @@ let dst: [Float] = ref
     }
     .flatMap { $0 }
 
+func makeMLMultiArray(from values: [Float], shape: [Int]) -> MLMultiArray {
+    let shaped = MLShapedArray<Float>(scalars: values, shape: shape)
+    return MLMultiArray(shaped)
+}
+
 public struct Detection {
+    nonisolated(unsafe) static let postEstimator = try! PoseMLP(configuration: MLModelConfiguration())
     public let confidence: Float
     public let bbox: CGRect
     public let kps: [Float]
+    public let warpedKps: [CGPoint]
     public let affineTransform: CGAffineTransform
-    public let inverseAffineTransform: CGAffineTransform
     public var embedding: [Float] = []
+    public let pitch: Float
+    public let yaw: Float
     
-    init(confidence: Float, bbox: CGRect, kps: [Float]) {
+    public var pitchBin: PitchBin = .front
+    public var yawBin: YawBin = .front
+    
+    init(confidence: Float, bbox: CGRect, kps: [Float], pitch: Float, yaw: Float) {
         self.confidence = confidence
         self.bbox = bbox
         self.kps = kps
-        self.affineTransform = computeAffineTransform(src: self.kps, dst: dst)
-        self.inverseAffineTransform = invertAffine(self.affineTransform)
+        let affineTransform = computeAffineTransform(src: self.kps, dst: dst)
+        self.affineTransform = affineTransform
+        self.warpedKps = stride(from: 0, to: 10, by: 2).map { i in
+            CGPoint(
+                x: CGFloat(kps[i]),
+                y: CGFloat(kps[i+1])
+            ).applying(affineTransform)
+        }
+        
+        let pred = try! Detection.postEstimator.prediction(landmarks: makeMLMultiArray(from: self.warpedKps.flatMap { [Float($0.x), Float($0.y)] }, shape: [1, 10])).attitudeShapedArray.scalars
+        self.pitch = Float(pred[0]) * Float.pi / 180 // pitch
+        self.yaw = Float(pred[1]) * Float.pi / 180 // yaw
+        let _ = OrientationClassifier.classify(det: &self)
+//        print(OrientationClassifier.classify(yaw: yaw, pitch: pitch, kps: self.warpedKps))
     }
     
     mutating func updateEmbedding(_ embedding: [Float]) {
@@ -54,12 +78,6 @@ func computeAffineTransform(
     src: [Float],
     dst: [Float],
 ) -> CGAffineTransform {
-//    var src = src
-//    var dst = dst
-    
-//    src.removeSubrange(4...5)
-//    dst.removeSubrange(4...5)
-    
     precondition(src.count == dst.count)
     precondition((src.count & 1) == 0)
     let N2 = src.count
@@ -128,31 +146,3 @@ func computeAffineTransform(
     
     return CGAffineTransform(a: a, b: b, c: c, d: d, tx: tx, ty: ty)
 }
-
-/// Inverts a 3×3 row-major affine matrix [r00,r01,tx, r10,r11,ty, 0,0,1].
-/// Returns nil if the linear part is singular.
-func invertAffine(_ T: CGAffineTransform) -> CGAffineTransform {
-    let r00 = T.a, r01 = T.c, tx = T.tx
-    let r10 = T.b, r11 = T.d, ty = T.ty
-    
-    // 1) determinant of the 2×2 linear part
-    let det = r00*r11 - r01*r10
-    guard det != 0 else { return T }
-    let invDet = 1.0 / det
-    
-    // 2) inverse of R = [[r00,r01],[r10,r11]]
-    let i00 =  r11 * invDet
-    let i01 = -r01 * invDet
-    let i10 = -r10 * invDet
-    let i11 =  r00 * invDet
-    
-    // 3) inverse translation = -R⁻¹ * t
-    let itx = -(i00*tx + i01*ty)
-    let ity = -(i10*tx + i11*ty)
-    
-    // 4) pack back into row-major 3×3
-    return .init(
-        a: i00, b: i10, c: i01, d: i11, tx: itx, ty: ity
-    )
-}
-

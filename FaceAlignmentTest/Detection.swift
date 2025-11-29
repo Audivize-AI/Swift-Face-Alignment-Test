@@ -39,17 +39,20 @@ public struct Detection {
     nonisolated(unsafe) static let postEstimator = try! PoseMLP(configuration: MLModelConfiguration())
     public let confidence: Float
     public let bbox: CGRect
+    public var faceBox: CGRect = .zero
     public let kps: [Float]
     public let warpedKps: [CGPoint]
     public let affineTransform: CGAffineTransform
+    public let warpedBox: CGRect
     public var embedding: [Float] = []
-    public let pitch: Float
-    public let yaw: Float
+    public var pitch: Float
+    public var yaw: Float
     
     public var pitchBin: PitchBin = .front
     public var yawBin: YawBin = .front
+    public var expression: MouthState = .neutral
     
-    init(confidence: Float, bbox: CGRect, kps: [Float], pitch: Float, yaw: Float) {
+    init(confidence: Float, bbox: CGRect, kps: [Float]) {
         self.confidence = confidence
         self.bbox = bbox
         self.kps = kps
@@ -61,12 +64,28 @@ public struct Detection {
                 y: CGFloat(kps[i+1])
             ).applying(affineTransform)
         }
+        let denominator: CGFloat = hypot(affineTransform.a, affineTransform.b)
+        self.warpedBox = computeInscribedRectangle(in: bbox, cosTheta: affineTransform.a / denominator, sinTheta: affineTransform.b / denominator)
         
+        self.pitch = 0
+        self.yaw = 0
+        OrientationClassifier.classify(det: &self)
+    }
+    
+    mutating func setAttitude(_ pitch: Float, _ yaw: Float, faceBox: CGRect) {
         let pred = try! Detection.postEstimator.prediction(landmarks: makeMLMultiArray(from: self.warpedKps.flatMap { [Float($0.x), Float($0.y)] }, shape: [1, 10])).attitudeShapedArray.scalars
-        self.pitch = Float(pred[0]) * Float.pi / 180 // pitch
-        self.yaw = Float(pred[1]) * Float.pi / 180 // yaw
+        let predPitch = Float(pred[0])
+        let predYaw = Float(pred[1])
+        
+//        print(String(format: "Pitch Error: %.4f, Yaw Error: %.4f, Pitch Pred: %.4f, Yaw Pred: %.4f", pitch * 180 / Float.pi - predPitch, yaw * 180 / Float.pi - predYaw, predPitch, predYaw))
+        
+        
+        self.pitch = predPitch
+        self.yaw = predYaw
+        self.faceBox = faceBox
         let _ = OrientationClassifier.classify(det: &self)
-//        print(OrientationClassifier.classify(yaw: yaw, pitch: pitch, kps: self.warpedKps))
+        print("\(self.pitch),\(self.yaw)\(self.embedding.reduce("") {$0 + ",\($1)"})")
+//        print(OrientationClassifier.classify(det: &self))
     }
     
     mutating func updateEmbedding(_ embedding: [Float]) {
@@ -74,10 +93,32 @@ public struct Detection {
     }
 }
 
+func computeInscribedRectangle(in rectangle: CGRect, cosTheta: CGFloat, sinTheta: CGFloat) -> CGRect {
+    let center = CGPoint(x: rectangle.midX, y: rectangle.midY)
+    let tanTheta = (sinTheta / cosTheta)
+    let tan2Theta = tanTheta * tanTheta
+    let w2 = rectangle.width * rectangle.width
+    let h2 = rectangle.height * rectangle.height
+    
+    let width = sqrt(abs((w2 - h2 * tan2Theta) / (1 - tan2Theta)))
+    let height = sqrt(abs((h2 - w2 * tan2Theta) / (1 - tan2Theta)))
+    
+    return CGRect(
+        x: center.x - width / 2,
+        y: center.y - height / 2,
+        width: width,
+        height: height
+    )
+}
+
 func computeAffineTransform(
     src: [Float],
     dst: [Float],
 ) -> CGAffineTransform {
+//    var src = src
+//    var dst = dst
+//    src.removeSubrange(4..<6)
+//    dst.removeSubrange(4..<6)
     precondition(src.count == dst.count)
     precondition((src.count & 1) == 0)
     let N2 = src.count

@@ -9,15 +9,19 @@ import Foundation
 
 
 public enum PitchBin: CaseIterable {
+    case up90
     case up
     case front
     case down
+    case down90
     
     var name: String {
         switch self {
+        case .up90: return "up90"
         case .up: return "up"
         case .front: return "front"
         case .down: return "down"
+        case .down90: return "down90"
         }
     }
 }
@@ -40,43 +44,107 @@ public enum YawBin: CaseIterable {
     }
 }
 
+public enum MouthState: CaseIterable {
+    case neutral
+    case smile
+    case open
+}
+
 struct OrientationClassifier {
-    static let yawPartitions: [Float] = [-Float.pi/3, -Float.pi/6, Float.pi/6, Float.pi/3]
-    static let pitchPartitions: [Float] = [-Float.pi/8, Float.pi/8]
+    static let startTime = Date()
+    
+    // yaw thresholds
+    private static let yawThreshold: CGFloat = 0.245
+    private static let yaw90Threshold: CGFloat = 0.733
+    
+    // pitch thresholds
+    private static let upThreshold: CGFloat = 0.245
+    private static let up90Threshold: CGFloat = 0.337
+    private static let downThreshold: CGFloat = -0.149
+    private static let down90Threshold: CGFloat = -0.245
+    
+    // expression thresholds
+    private static let smileDownThreshold: CGFloat = 0.80
+    private static let smileUpThreshold: CGFloat = 0.875
+    
+    // expression offsets
+    private static let smileDownOffset: CGFloat = 0.10
+    private static let smileUpOffset: CGFloat = 0.05
     
     @discardableResult
     static func classify(det: inout Detection) -> String {
-        var yawBin: YawBin = .front
-        var pitchBin: PitchBin = .front
+        let time = Date().timeIntervalSince(startTime)
+        let leftX = (det.warpedKps[0].x + det.warpedKps[3].x) / 2
+        let rightX = (det.warpedKps[1].x + det.warpedKps[4].x) / 2
+        let topY = (det.warpedKps[0].y + det.warpedKps[1].y) / 2
+        let bottomY = (det.warpedKps[3].y + det.warpedKps[4].y) / 2
+        let midX = (leftX + rightX) / 2
+        let midY = (topY + bottomY) / 2
+        let noseX = det.warpedKps[2].x
+        let noseY = det.warpedKps[2].y
         
-        var foundPitch = false
-        var foundYaw = false
+        let width = abs(rightX - leftX)
+        let height = abs(topY - bottomY)
         
-        for (i, partition) in yawPartitions.enumerated() {
-            if det.yaw < partition {
-                yawBin = YawBin.allCases[i]
-                foundYaw = true
-                break
+        let yawRatio = atan((noseX - midX) / width)
+        
+        var yawBin: YawBin
+        var pitchBin: PitchBin
+        var expression: MouthState
+    
+        if yawRatio > yawThreshold {
+            if yawRatio > yaw90Threshold {
+                yawBin = .left90
+            } else {
+                yawBin = .left
             }
-        }
-        if !foundYaw {
-            yawBin = YawBin.allCases.last!
+        } else if yawRatio < -yawThreshold {
+            if yawRatio < -yaw90Threshold {
+                yawBin = .right90
+            } else {
+                yawBin = .right
+            }
+        } else {
+            yawBin = .front
         }
         
-        for (i, partition) in pitchPartitions.enumerated() {
-            if det.pitch < partition {
-                pitchBin = PitchBin.allCases[i]
-                foundPitch = true
-                break
-            }
+        // expression
+        let mouthWidth = hypot(det.warpedKps[4].x - det.warpedKps[3].x, det.warpedKps[4].y - det.warpedKps[3].y)
+        let eyeWidth = hypot(det.warpedKps[1].x - det.warpedKps[0].x, det.warpedKps[1].y - det.warpedKps[0].y)
+        
+        var pitchRatio = (noseY - midY) / height
+        
+        // facial expression
+        let smileThreshold = pitchRatio > 0 ? smileUpThreshold : smileDownThreshold
+        
+        if mouthWidth > eyeWidth * smileThreshold {
+            expression = .smile
+            pitchRatio += pitchRatio > 0 ? smileUpOffset : smileDownOffset
+        } else {
+            expression = .neutral
         }
-        if !foundPitch {
-            pitchBin = PitchBin.allCases.last!
+        
+        // pitch bin
+        pitchRatio = atan(pitchRatio)
+        
+        if pitchRatio > up90Threshold {
+            pitchBin = .up90
+        } else if pitchRatio > upThreshold {
+            pitchBin = .up
+        } else if pitchRatio > downThreshold {
+            pitchBin = .front
+        } else if pitchRatio > down90Threshold {
+            pitchBin = .down
+        } else {
+            pitchBin = .down90
         }
         
         det.pitchBin = pitchBin
         det.yawBin = yawBin
+        det.expression = expression
+        det.yaw = Float(yawRatio)
+        det.pitch = Float(pitchRatio)
         
-        return "\(yawBin.name),\(pitchBin.name),\(det.yaw),\(det.pitch),\(det.warpedKps.map { "\($0.x),\($0.y)" }.joined(separator: ","))"
+        return "\(time),\(det.yawBin.name),\(det.pitchBin.name),\(det.yaw),\(det.pitch),\(det.warpedKps.map { "\($0.x),\($0.y)" }.joined(separator: ","))"
     }
 }

@@ -10,51 +10,51 @@ P
 @Head pose estimation model (pitch, yaw) from 2D facial landmarksBenjamin Lee, Gemini 2.5 Pro"MIT¢3
 #com.github.apple.coremltools.sourcetorch==2.5.0¢-
 $com.github.apple.coremltools.version8.3.0¢:
-+com.github.apple.coremltools.source_dialectTorchScript≤∞¡
-main∏
++com.github.apple.coremltools.source_dialectTorchScript≤˜)à(
+mainˇ'
 
 	landmarks
 
 
 
 
-CoreML8ã
-CoreML8ˇattitude†
-const*
-scaling_layer_mean_to_fp16
+CoreML8“'
+CoreML8∆'attitudeî
+const$
+scaling_mean_to_fp16
 
 
 
 
-*0
-name(
- 
-"
-scaling_layer_mean_to_fp16*9
+**
+name"
+
+"
+scaling_mean_to_fp16*9
 val2
 
 
 
 
 *"
-@model_path/weights/weight.bin@ã
+@model_path/weights/weight.bin@á
 sub
 x
 
-	landmarks#
-y
-
-scaling_layer_mean_to_fp16%
-var_9_cast_fp16
+	landmarks
+y
+
+scaling_mean_to_fp16&
+var_13_cast_fp16
 
 
 
 
-*$
-name
-
-"
-op_9_cast_fp16ß
+*%
+name
+
+"
+op_13_cast_fp16ß
 const-
 _inversed_input_1_y_0_to_fp16
 
@@ -72,11 +72,11 @@ $com.github.apple.coremltools.version8.3.0¢:
 
 
 *#
-@model_path/weights/weight.bin¿≠
-mul
-x
-
-var_9_cast_fp16&
+@model_path/weights/weight.bin¿Æ
+mul
+x
+
+var_13_cast_fp16&
 y!
 
 _inversed_input_1_y_0_to_fp161
@@ -89,48 +89,48 @@ $com.github.apple.coremltools.version8.3.0¢:
 name)
 !
 "
-_inversed_input_1_cast_fp16£
-const+
-layer1_weight_to_fp16
+_inversed_input_1_cast_fp16ù
+const(
+fc1_weight_to_fp16
 
 
-
+@
 
-*+
-name#
-
-"
-layer1_weight_to_fp16*@
+*(
+name 
+
+"
+fc1_weight_to_fp16*@
 val9
 
 
-
+@
 
 *#
-@model_path/weights/weight.bin¿ì
-const#
-layer1_bias_to_fp16
+@model_path/weights/weight.bin¿ç
+const 
+fc1_bias_to_fp16
 
 
 
-*)
-name!
-
-"
-layer1_bias_to_fp16*:
+@*&
+name
+
+"
+fc1_bias_to_fp16*:
 val3
 
 
 
-*#
-@model_path/weights/weight.bin¿»
-linear#
-weight
-
-layer1_weight_to_fp16
-bias
-
-layer1_bias_to_fp16$
+@*#
+@model_path/weights/weight.binÄ¬
+linear 
+weight
+
+fc1_weight_to_fp16
+bias
+
+fc1_bias_to_fp16$
 x
 
 _inversed_input_1_cast_fp16(
@@ -138,64 +138,144 @@ $com.github.apple.coremltools.version8.3.0¢:
 
 
 
-*(
+@*(
 name 
 
 "
-linear_0_cast_fp16u
-tanh
+linear_0_cast_fp16y
+const$
+expand_dims_0_axes_0
+
+
+**
+name"
+
+"
+expand_dims_0_axes_0*
+val
+
+
+
+
+∞
+expand_dims
 x
 
-linear_0_cast_fp16'
+linear_0_cast_fp16 
+axes
+
+expand_dims_0_axes_03
+expand_dims_0_cast_fp16
+
+
+
+@
+*-
+name%
+
+"
+expand_dims_0_cast_fp16b
+const
+prelu_0_alpha_1
+*%
+name
+
+"
+prelu_0_alpha_1*
+val
+
+
+
+
+,?ø§
+
+leaky_relu 
+x
+
+expand_dims_0_cast_fp16
+alpha
+
+prelu_0_alpha_1-
+prelu_0_cast_fp16
+
+
+
+@
+*'
+name
+
+"
+prelu_0_cast_fp16m
+const
+input_5_axes_0
+
+
+*$
+name
+
+"
+input_5_axes_0*
+val
+
+
+
+
+ì
+squeeze
+x
+
+prelu_0_cast_fp16
+axes
+
+input_5_axes_0'
 input_5_cast_fp16
 
 
 
-*'
+@*'
 name
 
 "
-input_5_cast_fp16£
-const+
-layer2_weight_to_fp16
+input_5_cast_fp16ù
+const(
+fc2_weight_to_fp16
 
 
-
-*+
-name#
-
-"
-layer2_weight_to_fp16*@
+ 
+@*(
+name 
+
+"
+fc2_weight_to_fp16*@
 val9
 
 
-
-*#
-@model_path/weights/weight.bin¿ì
-const#
-layer2_bias_to_fp16
+ 
+@*#
+@model_path/weights/weight.bin¿ç
+const 
+fc2_bias_to_fp16
 
 
 
-*)
-name!
-
-"
-layer2_bias_to_fp16*:
+ *&
+name
+
+"
+fc2_bias_to_fp16*:
 val3
 
 
 
-*#
-@model_path/weights/weight.binÄ
-æ
-linear#
-weight
-
-layer2_weight_to_fp16
-bias
-
-layer2_bias_to_fp16
+ *#
+@model_path/weights/weight.binÄ/∏
+linear 
+weight
+
+fc2_weight_to_fp16
+bias
+
+fc2_bias_to_fp16
 x
 
 input_5_cast_fp16(
@@ -203,50 +283,276 @@ $com.github.apple.coremltools.version8.3.0¢:
 
 
 
-*(
+ *(
 name 
 
 "
-linear_1_cast_fp16q
-tanh
+linear_1_cast_fp16y
+const$
+expand_dims_1_axes_0
+
+
+**
+name"
+
+"
+expand_dims_1_axes_0*
+val
+
+
+
+
+∞
+expand_dims
 x
 
-linear_1_cast_fp16%
+linear_1_cast_fp16 
+axes
+
+expand_dims_1_axes_03
+expand_dims_1_cast_fp16
+
+
+
+ 
+*-
+name%
+
+"
+expand_dims_1_cast_fp16b
+const
+prelu_1_alpha_1
+*%
+name
+
+"
+prelu_1_alpha_1*
+val
+
+
+
+
+a8@æ§
+
+leaky_relu 
+x
+
+expand_dims_1_cast_fp16
+alpha
+
+prelu_1_alpha_1-
+prelu_1_cast_fp16
+
+
+
+ 
+*'
+name
+
+"
+prelu_1_cast_fp16m
+const
+input_9_axes_0
+
+
+*$
+name
+
+"
+input_9_axes_0*
+val
+
+
+
+
+ì
+squeeze
+x
+
+prelu_1_cast_fp16
+axes
+
+input_9_axes_0'
+input_9_cast_fp16
+
+
+
+ *'
+name
+
+"
+input_9_cast_fp16ù
+const(
+fc3_weight_to_fp16
+
+
+
+ *(
+name 
+
+"
+fc3_weight_to_fp16*@
+val9
+
+
+
+ *#
+@model_path/weights/weight.binÄ0ç
+const 
+fc3_bias_to_fp16
+
+
+
+*&
+name
+
+"
+fc3_bias_to_fp16*:
+val3
+
+
+
+*#
+@model_path/weights/weight.bin¿8∏
+linear 
+weight
+
+fc3_weight_to_fp16
+bias
+
+fc3_bias_to_fp16
+x
+
+input_9_cast_fp16(
+linear_2_cast_fp16
+
+
+
+*(
+name 
+
+"
+linear_2_cast_fp16y
+const$
+expand_dims_2_axes_0
+
+
+**
+name"
+
+"
+expand_dims_2_axes_0*
+val
+
+
+
+
+∞
+expand_dims
+x
+
+linear_2_cast_fp16 
+axes
+
+expand_dims_2_axes_03
+expand_dims_2_cast_fp16
+
+
+
+
+*-
+name%
+
+"
+expand_dims_2_cast_fp16b
+const
+prelu_2_alpha_1
+*%
+name
+
+"
+prelu_2_alpha_1*
+val
+
+
+
+
+p~æ§
+
+leaky_relu 
+x
+
+expand_dims_2_cast_fp16
+alpha
+
+prelu_2_alpha_1-
+prelu_2_cast_fp16
+
+
+
+
+*'
+name
+
+"
+prelu_2_cast_fp16i
+const
+input_axes_0
+
+
+*"
+name
+
+"
+input_axes_0*
+val
+
+
+
+
+ç
+squeeze
+x
+
+prelu_2_cast_fp16
+axes
+
+input_axes_0%
 input_cast_fp16
 
 
 
-*%
+*%
 name
 
 "
-input_cast_fp16Ø
-const1
-output_layer_weight_to_fp16
+input_cast_fp16ù
+const(
+out_weight_to_fp16
 
 
 
-*1
-name)
-!
-"
-output_layer_weight_to_fp16*@
+*(
+name 
+
+"
+out_weight_to_fp16*@
 val9
 
 
 
-*#
-@model_path/weights/weight.binÄÜ
-const)
-output_layer_bias_to_fp16
+*#
+@model_path/weights/weight.bin¿9t
+const 
+out_bias_to_fp16
 
 
 
-*/
-name'
-
-"
-output_layer_bias_to_fp16*!
+*&
+name
+
+"
+out_bias_to_fp16*!
 val
 
 
@@ -254,14 +560,14 @@ $com.github.apple.coremltools.version8.3.0¢:
 
 
 :
-Døì4æ
-linear)
-weight
-
-output_layer_weight_to_fp16%
-bias
-
-output_layer_bias_to_fp16
+±t*¨
+linear 
+weight
+
+out_weight_to_fp16
+bias
+
+out_bias_to_fp16
 x
 
 input_cast_fp16
@@ -273,7 +579,7 @@ $com.github.apple.coremltools.version8.3.0¢:
 name 
 
 "
-linear_2_cast_fp16"Á
+linear_3_cast_fp16"Á
 	buildInfoŸ"
 
 

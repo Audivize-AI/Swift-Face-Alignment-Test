@@ -39,7 +39,8 @@ class AVManager: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBuffe
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         if output is AVCaptureVideoDataOutput {
             Task { @MainActor in
-                self.detections = detector!.predict(sampleBuffer)
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+                self.detections = detector!.predict(pixelBuffer)
             }
         }
     }

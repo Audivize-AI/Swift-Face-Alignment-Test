@@ -28,7 +28,7 @@ class Detector {
     
     init() {
         print("Initializing model...")
-        let scrfd = try! SCRFD(configuration: MLModelConfiguration())
+        let scrfd = try! SCRFD_640x640(configuration: MLModelConfiguration())
         self.model = try! .init(for: scrfd.model)
         self.embedder = try! GhostFaceNet(configuration: MLModelConfiguration())
         print("initialized")
@@ -38,11 +38,11 @@ class Detector {
         self.itersUntilSave = savePeriod
         
         self.faceRequest = VNDetectFaceRectanglesRequest()
-        print("yaw_bin,pitch_bin,yaw,pitch,x_eyeL,y_eyeL,x_eyeR,y_eyeR,x_nose,y_nose,x_mouthL,y_mouthL,x_mouthR,y_mouthR")
+//        print("time,yaw_bin,pitch_bin,yaw,pitch,x_eyeL,y_eyeL,x_eyeR,y_eyeR,x_nose,y_nose,x_mouthL,y_mouthL,x_mouthR,y_mouthR")
+        print("pitch,yaw\((0..<512).reduce("") {$0 + ",e\($1)"})")
     }
     
-    func predict(_ sampleBuffer: CMSampleBuffer) -> [Detection] {
-        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return [] }
+    func predict(_ pixelBuffer: CVPixelBuffer) -> [Detection] {
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer)
         let faceHandler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer)
         self.itersUntilSave -= 1
@@ -82,12 +82,16 @@ class Detector {
             let coordinates = results[1].featureValue.shapedArrayValue(of: Float.self)!
             let landmarks = results[0].featureValue.shapedArrayValue(of: Float.self)!
             
-            for ((confidence, (box, kps)), faceResult) in zip(zip(confidences, zip(coordinates, landmarks)), faceResults) {
+            if let c = confidences.scalar, c <= 0 {
+                return []
+            }
+            
+            for (confidence, (box, kps)) in zip(confidences, zip(coordinates, landmarks)) {
                 let box = vDSP.add(vDSP.multiply(box.scalars, boxScale), boxOffset).map(CGFloat.init)
                 let bbox = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
                 let points = vDSP.add(vDSP.multiply(kps.scalars, landmarkScale), landmarkOffset)
                 let score = confidence.scalar ?? 1
-                var det = Detection(confidence: score, bbox: bbox, kps: points, pitch: faceResult.pitch as! Float, yaw: faceResult.yaw as! Float)
+                var det = Detection(confidence: score, bbox: bbox, kps: points)
                 
 //                let start = Date()
                 if let warped = applyTransform(to: pixelBuffer, with: det.affineTransform) {
@@ -99,6 +103,32 @@ class Detector {
                     save(warped, pixelBuffer)
                 }
                 dets.append(det)
+            }
+            
+            var assigned = Set<Int>()
+            for face in faceResults {
+                let bbox = face.boundingBox.applying(
+                    CGAffineTransform(a: CGFloat(width), b: 0,
+                                      c: 0, d: CGFloat(height),
+                                      tx: CGFloat(boxOffset[0]), ty: 0))
+                let pitch = face.pitch as! Float
+                let yaw = face.yaw as! Float
+                
+                var bestIndex: Int? = nil
+                var bestIoU: CGFloat = 0.1
+                
+                for i in dets.indices {
+                    if assigned.contains(i) { continue }
+                    let iou = dets[i].bbox.iou(bbox)
+                    if iou > bestIoU {
+                        bestIndex = i
+                        bestIoU = iou
+                    }
+                }
+                if let bestIndex {
+                    dets[bestIndex].setAttitude(pitch, yaw, faceBox: bbox)
+                    assigned.insert(bestIndex)
+                }
             }
             return dets
         } catch {
@@ -122,5 +152,16 @@ class Detector {
             }
             itersUntilSave = savePeriod
         }
+    }
+}
+
+extension CGRect {
+    var area: CGFloat {
+        return width * height
+    }
+    
+    func iou(_ rect: CGRect) -> CGFloat {
+        let intersectionArea = self.intersection(rect).area
+        return intersectionArea / (self.area + rect.area - intersectionArea)
     }
 }

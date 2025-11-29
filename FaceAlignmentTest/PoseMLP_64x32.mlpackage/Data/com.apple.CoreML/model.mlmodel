@@ -1,0 +1,367 @@
+	£
+P
+	landmarks710D vector of flattened and aligned 2D facial landmarks
+*
+
+êÄRC
+attitude+2D vector of [pitch, yaw] angles in degrees
+*
+êÄ¢à
+@Head pose estimation model (pitch, yaw) from 2D facial landmarksBenjamin Lee, Gemini 2.5 Pro"MIT¢3
+#com.github.apple.coremltools.sourcetorch==2.5.0¢-
+$com.github.apple.coremltools.version8.3.0¢:
++com.github.apple.coremltools.source_dialectTorchScript≤®π
+main∞
+
+	landmarks
+
+
+
+
+CoreML8É
+CoreML8˜attitudeî
+const$
+scaling_mean_to_fp16
+
+
+
+
+**
+name"
+
+"
+scaling_mean_to_fp16*9
+val2
+
+
+
+
+*"
+@model_path/weights/weight.bin@á
+sub
+x
+
+	landmarks
+y
+
+scaling_mean_to_fp16&
+var_10_cast_fp16
+
+
+
+
+*%
+name
+
+"
+op_10_cast_fp16ß
+const-
+_inversed_input_1_y_0_to_fp16
+
+
+
+
+*3
+name+
+#
+!"
+_inversed_input_1_y_0_to_fp16*:
+val3
+
+
+
+
+*#
+@model_path/weights/weight.bin¿Æ
+mul
+x
+
+var_10_cast_fp16&
+y!
+
+_inversed_input_1_y_0_to_fp161
+_inversed_input_1_cast_fp16
+
+
+
+
+*1
+name)
+!
+"
+_inversed_input_1_cast_fp16ù
+const(
+fc1_weight_to_fp16
+
+
+@
+
+*(
+name 
+
+"
+fc1_weight_to_fp16*@
+val9
+
+
+@
+
+*#
+@model_path/weights/weight.bin¿ç
+const 
+fc1_bias_to_fp16
+
+
+
+@*&
+name
+
+"
+fc1_bias_to_fp16*:
+val3
+
+
+
+@*#
+@model_path/weights/weight.binÄ¬
+linear 
+weight
+
+fc1_weight_to_fp16
+bias
+
+fc1_bias_to_fp16$
+x
+
+_inversed_input_1_cast_fp16(
+linear_0_cast_fp16
+
+
+
+@*(
+name 
+
+"
+linear_0_cast_fp16u
+tanh
+x
+
+linear_0_cast_fp16'
+input_5_cast_fp16
+
+
+
+@*'
+name
+
+"
+input_5_cast_fp16ù
+const(
+fc2_weight_to_fp16
+
+
+ 
+@*(
+name 
+
+"
+fc2_weight_to_fp16*@
+val9
+
+
+ 
+@*#
+@model_path/weights/weight.bin¿ç
+const 
+fc2_bias_to_fp16
+
+
+
+ *&
+name
+
+"
+fc2_bias_to_fp16*:
+val3
+
+
+
+ *#
+@model_path/weights/weight.binÄ/∏
+linear 
+weight
+
+fc2_weight_to_fp16
+bias
+
+fc2_bias_to_fp16
+x
+
+input_5_cast_fp16(
+linear_1_cast_fp16
+
+
+
+ *(
+name 
+
+"
+linear_1_cast_fp16u
+tanh
+x
+
+linear_1_cast_fp16'
+input_9_cast_fp16
+
+
+
+ *'
+name
+
+"
+input_9_cast_fp16ù
+const(
+fc3_weight_to_fp16
+
+
+
+ *(
+name 
+
+"
+fc3_weight_to_fp16*@
+val9
+
+
+
+ *#
+@model_path/weights/weight.binÄ0ç
+const 
+fc3_bias_to_fp16
+
+
+
+*&
+name
+
+"
+fc3_bias_to_fp16*:
+val3
+
+
+
+*#
+@model_path/weights/weight.bin¿8∏
+linear 
+weight
+
+fc3_weight_to_fp16
+bias
+
+fc3_bias_to_fp16
+x
+
+input_9_cast_fp16(
+linear_2_cast_fp16
+
+
+
+*(
+name 
+
+"
+linear_2_cast_fp16q
+tanh
+x
+
+linear_2_cast_fp16%
+input_cast_fp16
+
+
+
+*%
+name
+
+"
+input_cast_fp16ù
+const(
+out_weight_to_fp16
+
+
+
+*(
+name 
+
+"
+out_weight_to_fp16*@
+val9
+
+
+
+*#
+@model_path/weights/weight.bin¿9t
+const 
+out_bias_to_fp16
+
+
+
+*&
+name
+
+"
+out_bias_to_fp16*!
+val
+
+
+
+
+
+:
+T«TB¨
+linear 
+weight
+
+out_weight_to_fp16
+bias
+
+out_bias_to_fp16
+x
+
+input_cast_fp16
+attitude
+
+
+
+*(
+name 
+
+"
+linear_3_cast_fp16"Á
+	buildInfoŸ"
+
+
+∆"√
+8
+!
+
+"
+coremltools-version
+
+	"
+8.3.0
+@
+)
+!
+"
+coremltools-component-torch
+
+	"
+2.5.0
+E
+(
+ 
+"
+coremltools-source-dialect
+
+"
+TorchScript

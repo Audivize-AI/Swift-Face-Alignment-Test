@@ -144,6 +144,9 @@ class DrawingView: UIView {
             let alignedBox = face.bbox
                 .applying(face.affineTransform)
                 .applying(CGAffineTransform(scaleX: 1.5, y: 1.5))
+            let innerBox = face.warpedBox
+//                .applying(CGAffineTransform(scaleX: 1.5, y: 1.5))
+                .applying(transformToScreen)
             let kps = face.kps
             
             let faceRect = box.applying(transformToScreen)
@@ -156,27 +159,62 @@ class DrawingView: UIView {
             case .left90:
                 color = [1, 0, 0]
             case .left:
-                color = [1, 1, 0]
+                color = [1, 0.67, 0]
             case .front:
                 color = [0, 1, 0]
             case .right:
-                color = [0, 1, 1]
+                color = [0, 0.75, 1]
             case .right90:
-                color = [1, 0, 1]
+                color = [0.67, 0, 1]
             }
             switch face.pitchBin {
+            case .down90:
+                color = color.map { $0 * 0.25 }
             case .down:
                 color = color.map { $0 * 0.5 }
             case .front:
-                break
+                color = color.map { $0 * 0.85 }
             case .up:
                 color = color.map { min(1, $0 + 0.67) }
+            case .up90:
+                color = color.map { min(1, $0 + 0.875) }
             }
             
             context.setStrokeColor(UIColor(red: color[0], green: color[1], blue: color[2], alpha: 1).cgColor)
                 
+            switch face.expression {
+            case .smile:
+                context.setLineWidth(8)
+            case .open:
+                context.setLineDash(phase: 0, lengths: [10])
+            case .neutral:
+                context.setLineDash(phase: 0, lengths: [])
+                context.setLineWidth(3)
+            }
             context.stroke(faceRect)
             context.stroke(alignedRect)
+//            context.stroke(innerBox)
+            context.setLineWidth(3)
+            context.setStrokeColor(UIColor.black.cgColor)
+            context.stroke(face.faceBox.applying(transformToScreen))
+            
+            // draw pitch and yaw stuff
+            let attitudeMarker = CGPoint(x: cropRect.midX - (168 * CGFloat(face.yaw / .pi)),
+                                         y: cropRect.midY - (168 * CGFloat(face.pitch / .pi)))
+            
+            let attitudeRect = CGRect(x: attitudeMarker.x - 3,
+                                      y: attitudeMarker.y - 3,
+                                      width: 6, height: 6)
+            context.setFillColor(UIColor.green.cgColor)
+            context.fillEllipse(in: attitudeRect)
+            
+            let attitudeString = String(format: "(%.2f, %.2f)", face.yaw, face.pitch)
+            let attitudeAttributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 18, weight: .bold),
+                .foregroundColor: UIColor.green,
+                .backgroundColor: UIColor.black.withAlphaComponent(0.5),
+            ]
+            attitudeString.draw(at: attitudeMarker.applying(CGAffineTransform(translationX: -50, y: -45)), withAttributes: attitudeAttributes)
             
             for (i, kp) in zip(stride(from: 0, to: kps.count, by: 2), face.warpedKps) {
                 // draw a dot at each point
@@ -251,7 +289,7 @@ class DrawingView: UIView {
             let meanEmbedding = vDSP.multiply(1.0 / Float(numEmbeddings), sumEmbeddings)
             
             let cosineDistance = 1 - vDSP.dot(embedding, meanEmbedding) / (sqrt(vDSP.sumOfSquares(embedding) * vDSP.sumOfSquares(meanEmbedding)))
-            print("Cosine Distance:", cosineDistance, "pitch: \(lastDet.pitch), yaw: \(lastDet.yaw)")
+//            print("Cosine Distance:", cosineDistance, "pitch: \(lastDet.pitch), yaw: \(lastDet.yaw)")
             for (x, i) in zip(xVec, order) {
                 let e = embedding[i]
                 let eDev = meanEmbedding[i]
